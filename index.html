@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>팅겨라 지하철</title>
+<meta name="description" content="당겨서 팅기고! 합체해서 비우자!">
+<meta name="theme-color" content="#1a3644">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="팅겨라 지하철">
+<meta property="og:title" content="팅겨라 지하철"><meta property="og:description" content="당겨서 팅기고! 합체해서 비우자!"><meta property="og:image" content="icon.png">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest">
+<style>
+:root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
+*{margin:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:#1a3644;touch-action:none;font-family:ui-rounded,"SF Pro Rounded",system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+canvas{position:absolute;display:block;touch-action:none}
+#pad{position:absolute;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)}
+#load,#turn{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#fffbe9;font-size:18px;font-weight:800;background:#1a3644;text-align:center;padding:24px}
+#load img{width:min(64vw,260px)}
+#bar{width:min(60vw,240px);height:14px;border-radius:7px;background:#0d222c;overflow:hidden}
+#bar i{display:block;height:100%;width:4%;border-radius:7px;background:#ffc72e;transition:width .2s}
+#turn{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){#turn{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="pad"></div>
+<div id="load"><img src="icon.png" alt="팅겨라 지하철" style="border-radius:22%"><div id="bar"><i></i></div><p id="say">열차가 들어오고 있어요</p></div>
+<div id="turn">휴대폰을 세로로 돌려주세요</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
