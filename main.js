@@ -1,4 +1,4 @@
-import { ART } from './art.js'
+import { ART, SFX, BGM } from './art.js'
 const $ = id => document.getElementById(id), canvas = $('c'), pad = $('pad')
 const TAU = Math.PI * 2, FACE = 'ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif'
 let wasm, mem = () => new Uint8Array(wasm.memory.buffer), dpr = 2, view = { x: 0, y: 0, w: 0, h: 0 }
@@ -151,7 +151,33 @@ async function sound() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch {}
   audio = new A({ latencyHint: 'interactive' })
   try { await audio.audioWorklet.addModule('mixer.js'); node = new AudioWorkletNode(audio, 'mixer', { numberOfInputs: 0, outputChannelCount: [2] }); node.connect(audio.destination); for (const m of queue) node.port.postMessage(m); queue = [] } catch (e) { console.warn('소리를 켤 수 없어요', e) }
-  settle()
+  settle(); loadSfx(); TUNES.forEach(playTune)
+}
+/** 效果音都在一个文件里：art.js 的 SFX 是每一个的长度，48 kHz 单声道 16 位 */
+async function loadSfx() {
+  try {
+    const all = new Int16Array(await (await fetch('sfx.bin')).arrayBuffer()); let at = 0
+    node.port.postMessage({ banks: SFX.map(n => Float32Array.from(all.subarray(at, at += n), x => x / 32768)) })
+  } catch (e) { console.warn(e) }
+}
+/** 背景音乐：要放时才读，整首循环；점수 모드 那首不循环，从指定的秒数开始 */
+const TUNES = BGM.map(([name, secs, loop]) => ({ file: name + '.m4a', secs, loop, want: { on: -1, vol: 0, from: 0 }, src: null, gain: null, rest: 0, busy: false, at: 0 }))
+const drop = t => { t.src.stop(); t.gain.disconnect(); t.src = null }
+async function playTune(t) {
+  if (!audio) return
+  if (!t.src) {
+    if (t.want.on !== 1 || t.busy) return
+    t.busy = true; const asked = performance.now(); let b
+    try { b = await audio.decodeAudioData(await (await fetch(t.file)).arrayBuffer()) } catch (e) { console.warn(e) }
+    t.busy = false; if (!b || t.want.on !== 1) return
+    t.gain = audio.createGain(); t.gain.gain.value = 0; t.gain.connect(audio.destination)
+    const n = audio.createBufferSource(); n.buffer = b; n.loop = !!t.loop; n.loopEnd = t.secs; n.connect(t.gain); n.start(0, t.loop ? 0 : Math.max(0, t.want.from + (performance.now() - asked) / 1000)); t.src = n
+  }
+  const { on, vol } = t.want, now = audio.currentTime, g = t.gain.gain; clearTimeout(t.rest)
+  g.cancelScheduledValues(now); g.setTargetAtTime(on === 1 ? vol : 0, now, 0.1)
+  if (on === 1) t.src.playbackRate.value = 1
+  else if (on < 0 && !vol) drop(t)
+  else t.rest = setTimeout(() => { if (on === 0) t.src.playbackRate.value = 0; else drop(t) }, 600)
 }
 /** 浏览器只允许在点按之后出声 */
 let tapped = false
@@ -174,9 +200,12 @@ const web = {
   save: (k, p, n) => put(strings[k], text(p, n)), erase: k => { try { localStorage.removeItem(SAVE + strings[k]) } catch {} },
   rate: () => dpr, zone: () => -new Date().getTimezoneOffset(), calm: () => calm.matches ? 1 : 0,
   audio: on => { wanted = !!on; settle() }, sounding: () => audio && node && audio.state === 'running' ? 1 : 0, audioRate: () => audio ? audio.sampleRate : 48000, clock: () => audio ? audio.currentTime * audio.sampleRate : 0,
+  music: (i, on, vol, from) => { TUNES[i].want = { on, vol, from }; playTune(TUNES[i]) },
   volume: v => node ? node.port.postMessage(v) : queue.push(v), voice: (p, n) => node && node.port.postMessage(new Float64Array(wasm.memory.buffer, p, n).slice()),
-  vibrate: ms => { if (navigator.vibrate && navigator.userActivation?.hasBeenActive !== false && tapped) navigator.vibrate(ms) }, buzzes: () => navigator.vibrate ? 1 : 0,
+  // 不支持的浏览器（iOS Safari、多数桌面）静默跳过；-1 = 失败的双短震
+  vibrate: ms => { try { if (canBuzz() && navigator.userActivation?.hasBeenActive !== false && tapped) navigator.vibrate(ms < 0 ? [40, 40, 40] : ms) } catch {} }, buzzes: () => canBuzz() ? 1 : 0,
 }
+function canBuzz() { return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' }
 // Swift 运行库要的系统调用：时钟、随机数、报错输出
 const wasi = {
   clock_time_get: (id, _, p) => { new DataView(wasm.memory.buffer).setBigUint64(p, BigInt(Math.round((id === 0 ? Date.now() : performance.now()) * 1e6)), true); return 0 },
