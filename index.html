@@ -19,13 +19,17 @@ canvas{position:absolute;display:block;touch-action:none}
 #load img{width:min(64vw,260px)}
 #bar{width:min(60vw,240px);height:14px;border-radius:7px;background:#0d222c;overflow:hidden}
 #bar i{display:block;height:100%;width:4%;border-radius:7px;background:#ffc72e;transition:width .2s}
+#load{transition:opacity .16s}
+#go{display:none;border:4px solid #0d222c;border-radius:20px;background:#ffc72e;color:#1a3644;font:inherit;font-size:21px;font-weight:900;padding:14px 26px;box-shadow:0 6px 0 #0d222c;animation:go 1.1s ease-in-out infinite}
+#load.gate{cursor:pointer}#load.gate #bar,#load.gate #say{display:none}#load.gate #go{display:block}
+@keyframes go{50%{transform:translateY(-5px)}}
 #turn{display:none}
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){#turn{display:flex}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas><div id="pad"></div>
-<div id="load"><img src="icon.png" alt="팅겨라 지하철" style="border-radius:22%"><div id="bar"><i></i></div><p id="say">열차가 들어오고 있어요</p></div>
+<div id="load"><img src="icon.png" alt="팅겨라 지하철" style="border-radius:22%"><div id="bar"><i></i></div><p id="say">열차가 들어오고 있어요</p><button id="go">화면을 눌러 출발!</button></div>
 <div id="turn">휴대폰을 세로로 돌려주세요</div>
 <script type="module" src="main.js"></script>
 </body>

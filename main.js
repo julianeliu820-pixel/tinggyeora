@@ -144,14 +144,14 @@ function pop(alpha, color, sx, sy) {
 }
 
 // ───────── 声音 ─────────
-let audio, node, wanted = false, queue = []
+let audio, node, wanted = false, queue = [], sfxReady
 async function sound() {
   if (audio) return
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return
   try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch {}
   audio = new A({ latencyHint: 'interactive' })
   try { await audio.audioWorklet.addModule('mixer.js'); node = new AudioWorkletNode(audio, 'mixer', { numberOfInputs: 0, outputChannelCount: [2] }); node.connect(audio.destination); for (const m of queue) node.port.postMessage(m); queue = [] } catch (e) { console.warn('소리를 켤 수 없어요', e) }
-  settle(); loadSfx(); TUNES.forEach(playTune)
+  settle(); sfxReady = loadSfx(); TUNES.forEach(playTune)
 }
 /** 效果音都在一个文件里：art.js 的 SFX 是每一个的长度，48 kHz 单声道 16 位 */
 async function loadSfx() {
@@ -198,6 +198,7 @@ const web = {
   surface: (w, h) => keep(make(w, h)),
   load: k => { let v = null; try { v = localStorage.getItem(SAVE + strings[k]) } catch {} if (v == null) return -1; loaded = new TextEncoder().encode(v); return loaded.length }, loaded: p => mem().set(loaded, p),
   save: (k, p, n) => put(strings[k], text(p, n)), erase: k => { try { localStorage.removeItem(SAVE + strings[k]) } catch {} },
+  gate: on => { if (on) gated = true; else dropTrain() },
   rate: () => dpr, zone: () => -new Date().getTimezoneOffset(), calm: () => calm.matches ? 1 : 0,
   audio: on => { wanted = !!on; settle() }, sounding: () => audio && node && audio.state === 'running' ? 1 : 0, audioRate: () => audio ? audio.sampleRate : 48000, clock: () => audio ? audio.currentTime * audio.sampleRate : 0,
   music: (i, on, vol, from) => { TUNES[i].want = { on, vol, from }; playTune(TUNES[i]) },
@@ -234,7 +235,7 @@ function frame(t) {
   if (t - last < 10) return
   last = t; guard(() => wasm.frame(t / 1000))
 }
-function guard(f) { try { return f() } catch (e) { dead = true; console.error(e); $('load').style.display = 'flex'; $('bar').style.display = 'none'; $('say').innerHTML = '잠깐 멈췄어요<br>여기를 누르면 다시 시작해요'; $('load').onclick = () => location.reload() } }
+function guard(f) { try { return f() } catch (e) { dead = true; console.error(e); $('load').className = ''; $('load').style.opacity = ''; $('load').style.display = 'flex'; $('bar').style.display = 'none'; $('say').innerHTML = '잠깐 멈췄어요<br>여기를 누르면 다시 시작해요'; $('load').onclick = () => location.reload() } }
 
 async function boot() {
   const list = Object.keys(ART).filter(n => !ART[n][2]), total = list.reduce((s, n) => s + ART[n][1], ART['#wasm']); let got = 0
@@ -248,11 +249,30 @@ async function boot() {
   const first = list.filter(n => n !== '#wasm')
   await Promise.all([code.then(x => { wasm = x }), ...first.map(n => picture(n).then(() => step(ART[n][1])))])
   wasm._initialize?.(); await sound(); resize(); wasm.start(performance.now() / 1000)
-  requestAnimationFrame(t => { frame(t); $('load').style.display = 'none' })
+  if (gated) await openGate()
+  else requestAnimationFrame(t => { frame(t); $('load').style.display = 'none' })
   addEventListener('resize', () => guard(resize)); visualViewport?.addEventListener('resize', () => guard(resize))
   // 主题背景后面慢慢下，不耽误开始
   for (const n in ART) if (ART[n][2] && n !== '#wasm') { await picture(n).catch(() => {}); guard(() => wasm.refresh()) }
 }
+
+// ───────── 开场 ─────────
+let gated = false
+const wait = ms => new Promise(r => setTimeout(r, ms))
+/** 点按之前浏览器不让出声：停在加载页，等玩家点一下，声音开了再让列车进站 */
+async function openGate() {
+  await Promise.race([sfxReady, wait(5000)])
+  requestAnimationFrame(frame)
+  const box = $('load'); box.className = 'gate'
+  box.onclick = async () => {
+    box.onclick = null; wake()
+    if (audio && wanted) await Promise.race([audio.resume().catch(() => {}), wait(500)])
+    guard(() => wasm.go()); if (dead) return
+    box.style.opacity = 0; await wait(170); if (!dead) { box.style.display = 'none'; box.className = ''; box.style.opacity = '' }
+  }
+}
+/** 播完了：列车的大图不再用，把内存还回去 */
+function dropTrain() { for (const [n, i] of names) if (n.startsWith('opening-')) pics[i] = make(1, 1) }
 
 // ───────── 触摸 ─────────
 const at = (k, id, e) => { if (wasm && !dead) guard(() => wasm.touch(k, id, e.clientX - view.x, e.clientY - view.y, performance.now() / 1000)) }
