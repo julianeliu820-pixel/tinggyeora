@@ -156,7 +156,7 @@ async function sound() {
 /** 效果音都在一个文件里：art.js 的 SFX 是每一个的长度，48 kHz 单声道 16 位 */
 async function loadSfx() {
   try {
-    const all = new Int16Array(await (await fetch('sfx.bin')).arrayBuffer()); let at = 0
+    const all = new Int16Array(await (await fetch('효과음.bin')).arrayBuffer()); let at = 0
     node.port.postMessage({ banks: SFX.map(n => Float32Array.from(all.subarray(at, at += n), x => x / 32768)) })
   } catch (e) { console.warn(e) }
 }
